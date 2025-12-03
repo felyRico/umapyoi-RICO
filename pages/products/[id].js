@@ -1,73 +1,67 @@
+import { useRouter } from 'next/router';
 import { useState, useEffect } from 'react';
-import { Button, Skeleton, Image, Card } from 'antd';
+import { Button, Skeleton, Card } from 'antd';
 import { ArrowLeftOutlined } from '@ant-design/icons';
-import Link from 'next/link';
-import { useAppContext } from '../../contexts/AppContext';
+import axios from 'axios';
 
 export default function ProductDetail({ product }) {
-  const { theme } = useAppContext();
+  const router = useRouter();
   const [loading, setLoading] = useState(!product);
+  const [currentProduct, setCurrentProduct] = useState(product);
 
   useEffect(() => {
-    if (!product) {
-      setLoading(true);
-      // Client-side fetch if SSR failed
-      const fetchProduct = async () => {
-        try {
-          const res = await fetch(`https://course.summitglobal.id/products?id=${window.location.pathname.split('/').pop()}`);
-          const data = await res.json();
-          if (data.length > 0) {
-            setProduct(data[0]);
-          }
-        } catch (error) {
-          console.error('Failed to fetch product');
-        }
-        setLoading(false);
-      };
+    if (!product && !router.isFallback) {
       fetchProduct();
-    } else {
+    }
+  }, [product, router.isFallback]);
+
+  const fetchProduct = async () => {
+    setLoading(true);
+    try {
+      const response = await axios.get(`/api/products?id=${router.query.id}`);
+      setCurrentProduct(response.data);
+    } catch (error) {
+      console.error('Failed to fetch product');
+    } finally {
       setLoading(false);
     }
-  }, [product]);
+  };
 
-  if (loading) {
+  if (router.isFallback || loading) {
     return (
-      <div style={{ padding: '24px', background: theme === 'dark' ? '#000' : '#fff', color: theme === 'dark' ? '#fff' : '#000' }}>
+      <div style={{ padding: 24 }}>
         <Skeleton active />
       </div>
     );
   }
 
-  if (!displayProduct) {
+  if (!currentProduct) {
     return (
-      <div style={{ padding: '24px', background: theme === 'dark' ? '#000' : '#fff', color: theme === 'dark' ? '#fff' : '#000' }}>
+      <div style={{ padding: 24 }}>
         <h1>Product not found</h1>
-        <Link href="/products">
-          <Button icon={<ArrowLeftOutlined />}>Back to Products</Button>
-        </Link>
+        <Button icon={<ArrowLeftOutlined />} onClick={() => router.push('/products')}>
+          Back to Products
+        </Button>
       </div>
     );
   }
 
   return (
-    <div style={{ padding: '24px', background: theme === 'dark' ? '#000' : '#fff', color: theme === 'dark' ? '#fff' : '#000' }}>
-      <Link href="/products">
-        <Button icon={<ArrowLeftOutlined />} style={{ marginBottom: 16 }}>Back to Products</Button>
-      </Link>
-      <Card
-        style={{
-          maxWidth: 600,
-          margin: '0 auto',
-          background: theme === 'dark' ? '#333' : '#fff',
-          color: theme === 'dark' ? '#fff' : '#000'
-        }}
-      >
-        <Image src={displayProduct.image} alt={displayProduct.name} width="100%" height={300} style={{ objectFit: 'cover', marginBottom: 16 }} />
-        <h1>{displayProduct.name}</h1>
-        <p><strong>Description:</strong> {displayProduct.description}</p>
-        <p><strong>Price:</strong> Rp {displayProduct.price.toLocaleString()}</p>
-        <p><strong>Stock:</strong> {displayProduct.stock}</p>
-        <p><strong>Category:</strong> {displayProduct.category}</p>
+    <div style={{ padding: 24, background: 'transparent' }}>
+      <Button icon={<ArrowLeftOutlined />} onClick={() => router.push('/products')} style={{ marginBottom: 16 }}>
+        Back to Products
+      </Button>
+      <Card>
+        <div style={{ display: 'flex', gap: 24 }}>
+          <img src={currentProduct.image} alt={currentProduct.name} style={{ width: 300, height: 300, objectFit: 'cover' }} />
+          <div>
+            <h1>{currentProduct.name}</h1>
+            <p><strong>Description:</strong> {currentProduct.description}</p>
+            <p><strong>Price:</strong> ${currentProduct.price}</p>
+            <p><strong>Stock:</strong> <span style={{ color: currentProduct.stock === 0 ? 'red' : 'green' }}>{currentProduct.stock}</span></p>
+            <p><strong>Category:</strong> {currentProduct.category}</p>
+          </div>
+        </div>
       </Card>
     </div>
   );
@@ -75,10 +69,17 @@ export default function ProductDetail({ product }) {
 
 export async function getServerSideProps({ params }) {
   try {
-    const { default: localProducts } = await import('../../data/products');
-    const product = localProducts.find(p => p.id == params.id) || null;
-    return { props: { product } };
+    const response = await axios.get(`https://course.summitglobal.id/products?id=${params.id}`);
+    return {
+      props: {
+        product: response.data,
+      },
+    };
   } catch (error) {
-    return { props: { product: null } };
+    return {
+      props: {
+        product: null,
+      },
+    };
   }
 }

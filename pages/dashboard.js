@@ -1,82 +1,89 @@
 import { useState, useEffect } from 'react';
-import { Card, Skeleton, List, Typography, Image } from 'antd';
+import { Card, Row, Col, Skeleton, Button } from 'antd';
+import { BulbOutlined, BulbFilled } from '@ant-design/icons';
+import axios from 'axios';
 import { useAppContext } from '../contexts/AppContext';
 
-const { Title, Text } = Typography;
-
 export default function Dashboard({ totalProducts, categories }) {
-  const { theme } = useAppContext();
+  const { theme, setTheme } = useAppContext();
   const [randomProduct, setRandomProduct] = useState(null);
-  const [loadingRandom, setLoadingRandom] = useState(true);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const fetchRandomProduct = async () => {
-      try {
-        const res = await fetch('https://course.summitglobal.id/products');
-        const products = await res.json();
-        if (products.length > 0) {
-          const randomIndex = Math.floor(Math.random() * products.length);
-          setRandomProduct(products[randomIndex]);
-        }
-      } catch (error) {
-        console.error('Failed to fetch random product');
-      }
-      setLoadingRandom(false);
-    };
     fetchRandomProduct();
   }, []);
 
+  const fetchRandomProduct = async () => {
+    try {
+      const response = await axios.get('/api/products');
+      const products = response.data;
+      if (products.length > 0) {
+        const random = products[Math.floor(Math.random() * products.length)];
+        setRandomProduct(random);
+      }
+    } catch (error) {
+      console.error('Failed to fetch random product');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const toggleTheme = () => {
+    setTheme(theme === 'light' ? 'dark' : 'light');
+  };
+
   return (
-    <div style={{ padding: '24px', background: theme === 'dark' ? '#000' : '#fff', color: theme === 'dark' ? '#fff' : '#000' }}>
-      <Title level={1}>Dashboard</Title>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '24px' }}>
-        <Card title="Total Products" style={{ background: theme === 'dark' ? '#333' : '#fff' }}>
-          {totalProducts !== null ? (
-            <Title level={2}>{totalProducts}</Title>
-          ) : (
-            <Skeleton active />
-          )}
-        </Card>
-        <Card title="Categories" style={{ background: theme === 'dark' ? '#333' : '#fff' }}>
-          {categories ? (
-            <List
-              dataSource={categories}
-              renderItem={(item) => <List.Item>{item}</List.Item>}
-            />
-          ) : (
-            <Skeleton active />
-          )}
-        </Card>
-        <Card title="Random Product" style={{ background: theme === 'dark' ? '#333' : '#fff' }}>
-          {loadingRandom ? (
-            <Skeleton active />
-          ) : randomProduct ? (
-            <div>
-              <Image src={randomProduct.image} width={100} height={100} style={{ objectFit: 'cover', marginBottom: 8 }} />
-              <Title level={4}>{randomProduct.name}</Title>
-              <Text>Price: Rp {randomProduct.price.toLocaleString()}</Text><br />
-              <Text>Stock: {randomProduct.stock}</Text><br />
-              <Text>Category: {randomProduct.category}</Text>
-              {randomProduct.stock === 0 && (
-                <div style={{ color: 'red', fontWeight: 'bold', marginTop: 8 }}>Out of Stock</div>
-              )}
-            </div>
-          ) : (
-            <Text>No products available</Text>
-          )}
-        </Card>
+    <div style={{ padding: 24, backgroundColor: theme === 'dark' ? '#333' : '#fff', color: theme === 'dark' ? '#fff' : '#000', minHeight: '100vh' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 }}>
+        <h1>Dashboard</h1>
+        <Button onClick={toggleTheme} icon={theme === 'light' ? <BulbOutlined /> : <BulbFilled />}>
+          {theme === 'light' ? 'Dark Mode' : 'Light Mode'}
+        </Button>
       </div>
+      <Row gutter={16}>
+        <Col span={8}>
+          <Card title="Total Products">
+            <h2>{totalProducts}</h2>
+          </Card>
+        </Col>
+        <Col span={8}>
+          <Card title="Categories">
+            <ul>
+              {categories.map(cat => <li key={cat}>{cat}</li>)}
+            </ul>
+          </Card>
+        </Col>
+        <Col span={8}>
+          <Card title="Random Product">
+            {loading ? (
+              <Skeleton active />
+            ) : randomProduct ? (
+              <div>
+                <img src={randomProduct.image} alt={randomProduct.name} style={{ width: 100, height: 100, objectFit: 'cover', marginBottom: 8 }} />
+                <h3>{randomProduct.name}</h3>
+                <p>Price: ${randomProduct.price}</p>
+                <p style={{ color: randomProduct.stock === 0 ? 'red' : 'green' }}>Stock: {randomProduct.stock}</p>
+              </div>
+            ) : (
+              <p>No products available</p>
+            )}
+          </Card>
+        </Col>
+      </Row>
     </div>
   );
 }
 
-export async function getServerSideProps() {
-  try {
-    const { default: localProducts } = await import('../data/products');
-    const totalProducts = localProducts.length;
-    const categories = [...new Set(localProducts.map(p => p.category))];
-    return { props: { totalProducts, categories } };
-  } catch (error) {
-    return { props: { totalProducts: null, categories: null } };
-  }
+import { products } from '../data/products';
+
+export async function getStaticProps() {
+  const totalProducts = products.length;
+  const categories = [...new Set(products.map(p => p.category))];
+  return {
+    props: {
+      totalProducts,
+      categories,
+    },
+    revalidate: 60, // Revalidate every 60 seconds for ISR
+  };
 }

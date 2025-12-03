@@ -31,7 +31,7 @@ export default function Home() {
           E-commer(?)
         </h1>
         <p style={{ fontSize: '18px', color: theme === 'dark' ? '#ccc' : '#666', marginBottom: '30px' }}>
-          I can't believe it's already over TvT
+          Remedial? So be it
         </p>
         <div style={{ display: 'flex', gap: '20px', justifyContent: 'center', flexDirection: 'column', alignItems: 'center' }}>
           <Link href="/products" passHref>
